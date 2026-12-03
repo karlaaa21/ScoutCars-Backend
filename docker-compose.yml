@@ -1,0 +1,72 @@
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: scoutcars-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: scoutcars_auth_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - scoutcars-net
+
+  ms-auth-usuarios:
+    build: ./ms-auth-usuarios
+    container_name: scoutcars-ms-auth
+    restart: on-failure
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-db:3306/scoutcars_auth_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpassword
+      JWT_SECRET: ScoutCarsClaveSecretaSuperSeguraParaFirmarTokensJWT2026DuocUC
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - scoutcars-net
+
+  ms-catalogo-ventas:
+    build: ./ms-catalogo-ventas
+    container_name: scoutcars-ms-catalogo
+    restart: on-failure
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-db:3306/scoutcars_ventas_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: rootpassword
+      JWT_SECRET: ScoutCarsClaveSecretaSuperSeguraParaFirmarTokensJWT2026DuocUC
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - scoutcars-net
+
+  scoutcars-frontend:
+    build: ../ScoutCars-main
+    container_name: scoutcars-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - ms-auth-usuarios
+      - ms-catalogo-ventas
+    networks:
+      - scoutcars-net
+
+volumes:
+  mysql_data:
+
+networks:
+  scoutcars-net:
+    driver: bridge
